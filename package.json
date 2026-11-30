@@ -1,0 +1,26 @@
+{
+  "name": "richer-service-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private Richer service desk foundation. No live email, WhatsApp, CRM or AI delivery.",
+  "engines": { "node": ">=24.12 <25" },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/main.mjs",
+    "dev": "node --watch --env-file-if-exists=.env server/main.mjs",
+    "prototype": "node scripts/prototype.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "check": "node scripts/check-syntax.mjs",
+    "db:plan": "node scripts/migrate.mjs",
+    "db:apply": "node --env-file-if-exists=.env scripts/migrate.mjs --apply"
+  },
+  "dependencies": {
+    "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.3.0",
+    "fastify": "5.12.8",
+    "jose": "6.2.18",
+    "pg": "8.23.1"
+  },
+  "devDependencies": { "@electric-sql/pglite": "0.6.1" }
+}
