@@ -3,7 +3,7 @@
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='richer_runtime') THEN
     CREATE ROLE richer_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='richer_runtime' AND (rolsuper OR rolbypassrls)) THEN
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='richer_runtime' AND (rolsuper OR rolbypassrls OR rolcanlogin OR rolcreatedb OR rolcreaterole)) THEN
     RAISE EXCEPTION 'Existing richer_runtime role has unsafe privileges';
   END IF;
 END $$;
