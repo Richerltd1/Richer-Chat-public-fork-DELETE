@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "check": "node scripts/check-syntax.mjs",
     "db:plan": "node scripts/migrate.mjs",
+    "db:manual": "node scripts/manual-migration.mjs",
     "db:apply": "node --env-file-if-exists=.env scripts/migrate.mjs --apply"
   },
   "dependencies": {
