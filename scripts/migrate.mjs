@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
+import { ledgerSetupSQL } from './migration-ledger.mjs';
 const directory = new URL('../database/', import.meta.url);
 const files = (await readdir(directory)).filter(f => /^\d{3}_.+\.sql$/.test(f)).sort();
 const migrations = await Promise.all(files.map(async file => {
@@ -24,7 +25,7 @@ if (!process.argv.includes('--apply')) {
       client=await pool.connect();
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(817203618)');
-      await client.query('CREATE TABLE IF NOT EXISTS public.richer_schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
+      await client.query(ledgerSetupSQL);
       for (const m of migrations) {
         const old = (await client.query('SELECT checksum FROM public.richer_schema_migrations WHERE name=$1',[m.file])).rows[0];
         if (old && old.checksum!==m.hash) throw new Error('Migration checksum mismatch');
