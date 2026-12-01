@@ -12,7 +12,11 @@ This repository is the independent Richer application. Chatwoot remains a separa
 4. Each database transaction sets request-local identity/workspace context. Parameterized SQL and RLS scope business rows to the workspace.
 5. Conversation updates use row locks and optimistic versions. Notes use idempotency keys. Business updates and audit insertion commit or roll back together.
 
-The token's issuer/JWKS URL are server configuration, not client-supplied URLs. TLS certificate verification must not be disabled. A public web login/session frontend is not implemented yet.
+The token's issuer/JWKS URL are server configuration, not client-supplied URLs. TLS certificate verification must not be disabled.
+
+The separate `web/` interface uses the official Supabase JS SDK for existing-user password login when optional hosted Supabase settings exactly match the server issuer/JWKS/audience. `/client-config` reveals only the publishable key and origin after runtime readiness checks; no DB credential, secret key or staff list is exposed there. The browser keeps sessions in memory, ignores URL session detection and requires a fresh login after reload. It has no public signup or client-selected role. Invitation/password-setup/recovery flows and hosted end-to-end login are still pending; do not send invitations to an unfinished redirect URL.
+
+The same-origin client sends the access token in the Authorization header, omits cookies, forbids redirects and escapes displayed text. Static assets have a restrictive CSP and no-store headers. UI operations handle stale versions without automatic mutation retries; local state is cleared on logout. Local-scope provider logout is best-effort and does not immediately invalidate already issued access JWTs. DB membership is checked on every authorized request.
 
 ## Database
 
@@ -26,19 +30,22 @@ The migration/admin role is separate from the runtime login. Table owners, super
 
 | Route | Access | Behavior |
 | --- | --- | --- |
+| `GET /` and fixed `/assets/*` allowlist | Public | Built login/UI assets only; no source or secret files |
+| `GET /client-config` | Public | Publishable browser configuration only when runtime is ready |
 | `GET /health` | Public | Process health; `liveDelivery: false` |
 | `GET /ready` | Public | 503 until configuration, DB schema and role are safe |
 | `GET /api/me` | Active staff | DB-backed identity and role |
 | `GET /api/staff` | Active staff | Workspace names/roles, no identity-provider subjects |
 | `GET /api/contacts/:id` | Active staff | Contact name, email, E.164 phone |
 | `GET /api/conversations` | Active staff | Paginated queue; limit 1–100 and offset |
-| `GET /api/conversations/:id` | Active staff | Detail and first 200 messages, with truncation metadata |
+| `GET /api/conversations/:id` | Active staff | Detail and latest 200 messages, ascending for display, with older-history metadata |
+| `GET /api/conversations/:id/messages` | Active staff | Earlier/history pages; limit 1–100 and offset, RLS scoped |
 | `PATCH /api/conversations/:id` | Active staff | Versioned status, priority and assignee change |
 | `POST /api/conversations/:id/notes` | Active staff | Internal note only, UUID idempotency key |
 | `GET /api/admin/channels` | Manager | Disabled channel metadata, no secrets |
 | `GET /api/admin/audit` | Manager | Latest 100 metadata-only audit records |
 
-Full thread pagination and UI authentication/session handling are required before real use. An HTTP 200 on `/health` does not mean those features or live delivery are ready.
+Hosted authentication/session tests and account onboarding are required before real use. An HTTP 200 on `/health` does not mean these checks or live delivery are ready.
 
 ## Future channel/bot layer — not active
 
