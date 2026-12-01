@@ -4,6 +4,7 @@ node_modules/
 .env.*
 !.env.example
 .runtime/
+dist/
 coverage/
 *.log
 *.pem
