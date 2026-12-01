@@ -3,14 +3,18 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { bearerToken } from './auth.mjs';
 import { AppError } from './errors.mjs';
+import { registerWeb } from './web.mjs';
 
 const uuid = { type: 'string', format: 'uuid' };
 const idParams = { type: 'object', required: ['id'], additionalProperties: false, properties: { id: uuid } };
-const pageQuery = { type: 'object', additionalProperties: false, properties: {
-  status: { type: 'string', enum: ['open','snoozed','resolved'] },
+const paging = {
   limit: { type: 'string', pattern: '^(?:[1-9][0-9]?|100)$', default: '50' },
   offset: { type: 'string', pattern: '^(?:0|[1-9][0-9]{0,5})$', default: '0' },
+};
+const pageQuery = { type: 'object', additionalProperties: false, properties: {
+  status: { type: 'string', enum: ['open','snoozed','resolved'] }, ...paging,
 } };
+const messageQuery={type:'object',additionalProperties:false,properties:paging};
 
 export async function buildApp({ config, repository = null, verifyToken = null }) {
   const app = Fastify({ logger: false, trustProxy: false, bodyLimit: 64 * 1024, requestTimeout: 15_000,
@@ -32,6 +36,7 @@ export async function buildApp({ config, repository = null, verifyToken = null }
     if (config.configured && repository && verifyToken) { try { ready = await repository.ready(); } catch {} }
     return reply.code(ready ? 200 : 503).send({ status: ready ? 'ready' : 'setup-required', liveDelivery: false });
   });
+  await registerWeb(app,{config,repository,verifyToken});
   app.register(async api => {
     api.addHook('onRequest', async req => {
       if (!config.configured || !repository || !verifyToken) throw new AppError(503, 'NOT_CONFIGURED');
@@ -46,6 +51,7 @@ export async function buildApp({ config, repository = null, verifyToken = null }
       status: req.query.status, limit: Number(req.query.limit), offset: Number(req.query.offset),
     }));
     api.get('/conversations/:id', { schema: { params: idParams } }, async req => repository.getConversation(req.principal, req.params.id));
+    api.get('/conversations/:id/messages',{schema:{params:idParams,querystring:messageQuery}},async req=>repository.listMessages(req.principal,req.params.id,{limit:Number(req.query.limit),offset:Number(req.query.offset)}));
     api.get('/contacts/:id', { schema: { params: idParams } }, async req => repository.getContact(req.principal, req.params.id));
     api.patch('/conversations/:id', { schema: { params: idParams, body: {
       type: 'object', required: ['version'], additionalProperties: false, minProperties: 2,

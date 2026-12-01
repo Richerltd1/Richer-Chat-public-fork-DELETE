@@ -24,7 +24,16 @@ export function loadConfig(env = process.env) {
   const audience = env.AUTH_AUDIENCE || null;
   if (issuer) secureUrl(issuer, 'AUTH_ISSUER');
   if (jwksUrl) secureUrl(jwksUrl, 'AUTH_JWKS_URL');
+  const supabaseUrl = env.SUPABASE_URL || null;
+  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY || null;
+  if (!!supabaseUrl !== !!publishableKey) throw new Error('Both public Supabase settings are required');
+  if (supabaseUrl) {
+    const url=secureUrl(supabaseUrl,'SUPABASE_URL');
+    if (url.pathname!=='/' || !/^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)) throw new Error('Invalid hosted Supabase project URL');
+    if (!/^sb_publishable_[A-Za-z0-9_-]{12,256}$/.test(publishableKey)) throw new Error('Only a Supabase publishable key is allowed in browser configuration');
+    if (issuer!==`${url.origin}/auth/v1` || jwksUrl!==`${url.origin}/auth/v1/.well-known/jwks.json` || audience!=='authenticated') throw new Error('Browser and API identity configuration must match');
+  }
   const configured = !!(databaseUrl && issuer && jwksUrl && audience);
   if (mode === 'production' && !configured) throw new Error('Production identity and database configuration is required');
-  return { mode, port, host: env.HOST || '127.0.0.1', publicOrigin, databaseUrl, sslRequired, issuer, jwksUrl, audience, configured };
+  return { mode, port, host: env.HOST || '127.0.0.1', publicOrigin, databaseUrl, sslRequired, issuer, jwksUrl, audience, configured, supabaseUrl, publishableKey };
 }

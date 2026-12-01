@@ -73,10 +73,10 @@ export class Repository {
       const item = (await c.query(`SELECT id, contact_id AS "contactId", channel_id AS "channelId", subject, status, priority,
         version, assignee_id AS "assigneeId", updated_at AS "updatedAt" FROM app.conversations WHERE id=$1`, [id])).rows[0];
       if (!item) throw new AppError(404, 'NOT_FOUND');
-      item.messages = (await c.query(`SELECT id, kind, body, author_id AS "authorId", delivery_status AS "deliveryStatus", created_at AS "createdAt"
-        FROM app.messages WHERE conversation_id=$1 ORDER BY created_at, id LIMIT 200`, [id])).rows;
       const count=Number((await c.query('SELECT count(*) AS total FROM app.messages WHERE conversation_id=$1',[id])).rows[0].total);
-      item.messagesPage={offset:0,limit:200,total:count,hasMore:count>200};
+      item.messages = (await c.query(`SELECT id, kind, body, author_id AS "authorId", delivery_status AS "deliveryStatus", created_at AS "createdAt"
+        FROM app.messages WHERE conversation_id=$1 ORDER BY created_at DESC, id DESC LIMIT 200`, [id])).rows.reverse();
+      item.messagesPage={offset:Math.max(0,count-item.messages.length),limit:200,total:count,hasMore:false,hasOlder:count>200};
       return item;
     });
   }
@@ -96,6 +96,16 @@ export class Repository {
       if (!item) throw new AppError(409, 'VERSION_CONFLICT');
       await this.audit(c, p, 'conversation.updated', id, { previousVersion: previous.version, version: item.version });
       return item;
+    });
+  }
+  async listMessages(p,id,{limit,offset}) {
+    return this.transaction(p,async c=>{
+      const conversation=(await c.query('SELECT id FROM app.conversations WHERE id=$1',[id])).rows[0];
+      if(!conversation)throw new AppError(404,'NOT_FOUND');
+      const total=Number((await c.query('SELECT count(*) AS total FROM app.messages WHERE conversation_id=$1',[id])).rows[0].total);
+      const items=(await c.query(`SELECT id,kind,body,author_id AS "authorId",delivery_status AS "deliveryStatus",created_at AS "createdAt"
+        FROM app.messages WHERE conversation_id=$1 ORDER BY created_at,id LIMIT $2 OFFSET $3`,[id,limit,offset])).rows;
+      return {items,total,offset,limit,hasMore:total>offset+items.length};
     });
   }
   async addNote(p, id, { body, idempotencyKey }) {
